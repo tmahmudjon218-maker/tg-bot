@@ -1,0 +1,13 @@
+{
+  "pin": "1234",
+  "pin_enabled": false,
+  "url_login": "https://login.emaktab.uz/login",
+  "passwords": [
+    "12345678",
+    "87654321"
+  ],
+  "telegram_token": "8039117903:AAHvv917qqSSdeIun6J-K9CatUq3PMChNHU",
+  "telegram_chat_id": "5228007437",
+  "twocaptcha_key": "",
+  "proxies": []
+}

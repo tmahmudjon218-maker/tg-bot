@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T101 Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0A0E1A;--panel:#111827;--card:#1A2035;--border:#2A3550;
+  --accent:#00D4FF;--accent2:#7B5EA7;--success:#00E676;--fail:#FF4444;
+  --warn:#FFB300;--text:#E8EAF6;--sub:#8892AA;--hl:#1E3A5F;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',sans-serif;min-height:100vh;}
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:var(--panel);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--accent);}
+
+/* Layout */
+.layout{display:flex;height:100vh;overflow:hidden;}
+.sidebar{width:220px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:16px 0;}
+.sidebar-logo{padding:0 16px 20px;border-bottom:1px solid var(--border);}
+.sidebar-logo .t101{font-family:'Consolas',monospace;font-size:28px;font-weight:900;color:var(--accent);letter-spacing:3px;}
+.sidebar-logo .sub{font-size:9px;color:var(--sub);margin-top:2px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:11px 20px;cursor:pointer;color:var(--sub);transition:.2s;font-size:13px;}
+.nav-item:hover{background:var(--hl);color:var(--text);}
+.nav-item.active{background:var(--accent)22;color:var(--accent);border-right:2px solid var(--accent);}
+.nav-item .icon{font-size:16px;width:20px;text-align:center;}
+.nav-sep{height:1px;background:var(--border);margin:8px 16px;}
+
+.main{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.topbar{background:var(--panel);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:16px;}
+.acc-badge{background:var(--accent)22;border:1px solid var(--accent)44;border-radius:8px;padding:4px 12px;font-size:12px;color:var(--accent);}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--fail);transition:.3s;}
+.status-dot.running{background:var(--success);box-shadow:0 0 8px var(--success);}
+.topbar-right{margin-left:auto;display:flex;gap:8px;}
+
+.content{flex:1;overflow-y:auto;padding:20px;}
+
+/* Pages */
+.page{display:none;}.page.active{display:block;}
+
+/* Badges */
+.badges{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+.badge{background:var(--card);border-radius:12px;padding:16px;text-align:center;border:1px solid var(--border);}
+.badge .num{font-size:32px;font-weight:800;line-height:1;}
+.badge .lbl{font-size:9px;margin-top:4px;letter-spacing:.5px;}
+.badge.total .num{color:var(--accent);}
+.badge.success .num{color:var(--success);}
+.badge.fail .num{color:var(--fail);}
+.badge.pending .num{color:var(--warn);}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;}
+.card-title{font-size:12px;color:var(--sub);letter-spacing:.5px;margin-bottom:12px;text-transform:uppercase;}
+
+/* Buttons */
+.btn{padding:8px 16px;border-radius:8px;border:none;cursor:pointer;font-size:12px;font-weight:600;transition:.2s;display:inline-flex;align-items:center;gap:6px;}
+.btn:disabled{opacity:.4;cursor:not-allowed;}
+.btn-accent{background:var(--accent)33;color:var(--accent);border:1px solid var(--accent)66;}
+.btn-accent:hover:not(:disabled){background:var(--accent)55;border-color:var(--accent);}
+.btn-success{background:var(--success)33;color:var(--success);border:1px solid var(--success)66;}
+.btn-success:hover:not(:disabled){background:var(--success)55;}
+.btn-fail{background:var(--fail)33;color:var(--fail);border:1px solid var(--fail)66;}
+.btn-fail:hover:not(:disabled){background:var(--fail)55;}
+.btn-warn{background:var(--warn)33;color:var(--warn);border:1px solid var(--warn)66;}
+.btn-warn:hover:not(:disabled){background:var(--warn)55;}
+.btn-sm{padding:4px 10px;font-size:11px;border-radius:5px;}
+
+/* Input */
+.inp{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;outline:none;width:100%;}
+.inp:focus{border-color:var(--accent);}
+.inp-row{display:flex;gap:8px;margin-bottom:10px;}
+
+/* Table */
+.tbl{width:100%;border-collapse:collapse;font-size:12px;}
+.tbl th{background:var(--card);color:var(--accent);padding:8px 10px;text-align:left;font-size:10px;letter-spacing:.5px;border-bottom:1px solid var(--border);position:sticky;top:0;}
+.tbl td{padding:7px 10px;border-bottom:1px solid var(--border)22;vertical-align:middle;}
+.tbl tr:hover td{background:var(--hl)44;}
+.tbl .status-ok{color:var(--success);}
+.tbl .status-fail{color:var(--fail);}
+.tbl .status-pending{color:var(--warn);}
+
+/* Progress */
+.prog-wrap{background:var(--panel);border-radius:6px;height:12px;overflow:hidden;margin-bottom:12px;}
+.prog-bar{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:6px;transition:width .4s;}
+
+/* Charts */
+.chart-wrap{position:relative;height:260px;}
+
+/* Log */
+.log-list{max-height:300px;overflow-y:auto;font-family:'Consolas',monospace;font-size:11px;}
+.log-item{padding:4px 8px;border-bottom:1px solid var(--border)22;display:flex;gap:10px;}
+.log-item .ts{color:var(--sub);white-space:nowrap;}
+.log-item .action{width:160px;white-space:nowrap;}
+.log-item .detail{color:var(--sub);}
+.log-item.ok .action{color:var(--success);}
+.log-item.fail .action{color:var(--fail);}
+.log-item.admin .action{color:var(--accent2);}
+.log-item.info .action{color:var(--accent);}
+
+/* Accounts */
+.acc-list{display:flex;flex-direction:column;gap:8px;}
+.acc-item{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:.2s;}
+.acc-item:hover{border-color:var(--accent)44;}
+.acc-item.active{border-color:var(--accent)88;background:var(--accent)11;}
+.acc-item .acc-icon{font-size:20px;}
+.acc-item .acc-info{flex:1;}
+.acc-item .acc-name{font-size:14px;font-weight:600;}
+.acc-item .acc-meta{font-size:10px;color:var(--sub);margin-top:2px;}
+
+/* Toast */
+.toast-wrap{position:fixed;bottom:20px;right:20px;display:flex;flex-direction:column;gap:8px;z-index:999;}
+.toast{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 16px;font-size:12px;display:flex;align-items:center;gap:8px;animation:fadeIn .2s;}
+.toast.ok{border-color:var(--success)66;}
+.toast.fail{border-color:var(--fail)66;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:#00000088;z-index:100;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:24px;min-width:360px;max-width:560px;}
+.modal-title{font-size:16px;font-weight:700;color:var(--accent);margin-bottom:16px;}
+.modal-btns{display:flex;gap:8px;margin-top:16px;justify-content:flex-end;}
+.form-row{margin-bottom:10px;}
+.form-row label{display:block;font-size:10px;color:var(--sub);margin-bottom:4px;letter-spacing:.5px;}
+
+/* Grid */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+
+.section-title{font-size:13px;color:var(--accent);font-weight:700;margin-bottom:10px;margin-top:16px;}
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="t101">T101</div>
+      <div class="sub">emaktab.uz Login Robot v5.0</div>
+    </div>
+    <div style="margin-top:12px;">
+      <div class="nav-item active" onclick="showPage('dashboard')"><span class="icon">📊</span> Dashboard</div>
+      <div class="nav-item" onclick="showPage('students')"><span class="icon">👥</span> O'quvchilar</div>
+      <div class="nav-item" onclick="showPage('failed')"><span class="icon">❌</span> Kirmaganlar</div>
+      <div class="nav-item" onclick="showPage('stats')"><span class="icon">📈</span> Statistika</div>
+      <div class="nav-sep"></div>
+      <div class="nav-item" onclick="showPage('accounts')"><span class="icon">👤</span> Akkauntlar</div>
+      <div class="nav-item" onclick="showPage('schedule')"><span class="icon">⏰</span> Jadval</div>
+      <div class="nav-sep"></div>
+      <div class="nav-item" onclick="showPage('admin')"><span class="icon">🔐</span> Admin Panel</div>
+      <div class="nav-item" onclick="showPage('logs')"><span class="icon">📋</span> Loglar</div>
+    </div>
+    <div style="margin-top:auto;padding:12px 16px;border-top:1px solid var(--border);">
+      <div style="font-size:10px;color:var(--sub);">
+        <div id="ws-status" style="color:var(--fail);">⚫ Ulanmagan</div>
+        <div style="margin-top:4px;">by Mahmudjon Orifov</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <!-- Topbar -->
+    <div class="topbar">
+      <div class="status-dot" id="run-dot"></div>
+      <span id="run-text" style="font-size:12px;color:var(--sub);">To'xtagan</span>
+      <div class="acc-badge" id="acc-badge">Yuklanmoqda...</div>
+      <div class="topbar-right">
+        <button class="btn btn-success" id="btn-start" onclick="apiStart()">▶ Boshlash</button>
+        <button class="btn btn-fail" id="btn-stop" onclick="apiStop()" disabled>⏹ To'xtatish</button>
+        <label class="btn btn-accent"><input type="file" accept=".xlsx,.xls" onchange="importExcel(this)" hidden>📂 Import</label>
+        <button class="btn btn-accent" onclick="apiExport()">📤 Eksport</button>
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <div class="page active" id="page-dashboard">
+        <div class="badges">
+          <div class="badge total"><div class="num" id="b-total">0</div><div class="lbl" style="color:var(--accent)">JAMI O'QUVCHILAR</div></div>
+          <div class="badge success"><div class="num" id="b-success">0</div><div class="lbl" style="color:var(--success)">MUVAFFAQIYATLI KIRDI ✅</div></div>
+          <div class="badge fail"><div class="num" id="b-fail">0</div><div class="lbl" style="color:var(--fail)">KIRA OLMADI ❌</div></div>
+          <div class="badge pending"><div class="num" id="b-pending">0</div><div class="lbl" style="color:var(--warn)">HALI ISHLANMAGAN ⏳</div></div>
+        </div>
+        <div class="prog-wrap"><div class="prog-bar" id="prog-bar" style="width:0%"></div></div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-title">Bugungi natija (Donut)</div>
+            <div class="chart-wrap"><canvas id="donut-chart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-title">So'nggi 7 kun (Bar)</div>
+            <div class="chart-wrap"><canvas id="bar-chart"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Oxirgi amallar</div>
+          <div class="log-list" id="dash-log"></div>
+        </div>
+      </div>
+
+      <!-- STUDENTS -->
+      <div class="page" id="page-students">
+        <div class="card">
+          <div class="inp-row">
+            <input class="inp" id="manual-inp" placeholder="Login kiriting..." style="max-width:300px">
+            <button class="btn btn-accent" onclick="addManual()">➕ Qo'shish</button>
+            <button class="btn btn-success" onclick="loginManualNow()">⚡ Hozir kirish</button>
+            <button class="btn btn-fail" onclick="clearStudents()" style="margin-left:auto">🗑 Tozalash</button>
+          </div>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div style="overflow:auto;max-height:calc(100vh - 280px);">
+            <table class="tbl" id="students-table">
+              <thead><tr><th>№</th><th>Login</th><th>Status</th><th>So'nggi kirish</th><th>Amal</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- FAILED -->
+      <div class="page" id="page-failed">
+        <div class="card">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-success" onclick="retryAllFailed()">⚡ Barchasini kirish</button>
+            <button class="btn btn-fail" onclick="clearAllFailed()">🗑 Hammasini tozalash</button>
+          </div>
+        </div>
+        <div id="failed-prog-wrap" class="prog-wrap" style="display:none"><div class="prog-bar" id="failed-prog-bar" style="width:0%"></div></div>
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div style="overflow:auto;max-height:calc(100vh - 280px);">
+            <table class="tbl" id="failed-table">
+              <thead><tr><th>Login</th><th>So'nggi urinish</th><th>Status</th><th>Amal</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATS -->
+      <div class="page" id="page-stats">
+        <div class="grid2">
+          <div class="card">
+            <div class="card-title">Umumiy nisbat</div>
+            <div class="chart-wrap"><canvas id="pie-total"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-title">30 kunlik trend</div>
+            <div class="chart-wrap"><canvas id="line-chart"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Kunlik jadval</div>
+          <div style="overflow:auto;max-height:300px;">
+            <table class="tbl" id="stats-table">
+              <thead><tr><th>Sana</th><th>Kirdi ✅</th><th>Kirmadi ❌</th><th>Jami</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACCOUNTS -->
+      <div class="page" id="page-accounts">
+        <div class="card">
+          <button class="btn btn-accent" onclick="showAddAccount()">➕ Yangi akkaunt</button>
+        </div>
+        <div class="acc-list" id="acc-list"></div>
+      </div>
+
+      <!-- SCHEDULE -->
+      <div class="page" id="page-schedule">
+        <div class="card">
+          <div class="section-title">⏰ Kunlik avtomatik login</div>
+          <p style="font-size:11px;color:var(--sub);margin-bottom:12px;">Belgilangan vaqtda avtomatik login jarayoni boshlanadi.</p>
+          <div class="inp-row">
+            <input class="inp" type="number" id="sch-hour" placeholder="Soat (0-23)" min="0" max="23" style="max-width:160px">
+            <input class="inp" type="number" id="sch-min" placeholder="Minut (0-59)" min="0" max="59" style="max-width:160px">
+            <button class="btn btn-accent" onclick="addSchedule()">➕ Qo'shish</button>
+          </div>
+        </div>
+        <div class="card" id="schedule-list-card">
+          <div class="card-title">Mavjud jadvallar</div>
+          <div id="schedule-list"><div style="color:var(--sub);font-size:12px;">Jadval yo'q</div></div>
+        </div>
+      </div>
+
+      <!-- ADMIN -->
+      <div class="page" id="page-admin">
+        <div id="admin-lock" class="card" style="text-align:center;padding:40px;">
+          <div style="font-size:40px;">🔐</div>
+          <div style="font-size:18px;font-weight:700;color:var(--accent);margin:12px 0 6px;">Admin Panel</div>
+          <div style="font-size:11px;color:var(--sub);margin-bottom:20px;">Kirish uchun PIN kiriting</div>
+          <div style="max-width:240px;margin:0 auto;">
+            <input class="inp" type="password" id="admin-pin" placeholder="PIN..." style="text-align:center;font-size:20px;letter-spacing:6px;margin-bottom:10px;">
+            <div id="pin-err" style="color:var(--fail);font-size:10px;min-height:16px;"></div>
+            <button class="btn btn-accent" onclick="verifyPin()" style="width:100%;margin-top:4px;">🔓 Kirish</button>
+            <div style="font-size:9px;color:var(--sub);margin-top:8px;">Default PIN: <b>1234</b></div>
+          </div>
+        </div>
+        <div id="admin-panel" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+            <div style="font-size:18px;font-weight:700;color:var(--accent);">⚙️ Admin Panel</div>
+            <button class="btn btn-fail btn-sm" onclick="lockAdmin()">🔒 Qulflash</button>
+          </div>
+          <div class="grid2">
+            <div class="card">
+              <div class="card-title">🔒 PIN Himoya</div>
+              <div class="form-row"><label>YANGI PIN</label><input class="inp" type="password" id="new-pin" placeholder="yangi PIN"></div>
+              <div class="form-row"><label>QAYTA KIRITING</label><input class="inp" type="password" id="new-pin2" placeholder="tasdiqlash"></div>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+                <input type="checkbox" id="pin-enable"> <label for="pin-enable" style="font-size:12px;">PIN himoyani yoqish</label>
+              </div>
+              <button class="btn btn-success" onclick="savePin()">💾 Saqlash</button>
+            </div>
+            <div class="card">
+              <div class="card-title">⏱️ Delay & Parallel</div>
+              <div class="grid2" style="margin-bottom:10px;">
+                <div class="form-row"><label>MIN DELAY (sek)</label><input class="inp" type="number" id="s-min" min="1" max="60"></div>
+                <div class="form-row"><label>MAX DELAY (sek)</label><input class="inp" type="number" id="s-max" min="1" max="120"></div>
+                <div class="form-row"><label>PARALLEL</label><input class="inp" type="number" id="s-par" min="1" max="10"></div>
+                <div class="form-row"><label>RETRY</label><input class="inp" type="number" id="s-retry" min="1" max="10"></div>
+              </div>
+              <button class="btn btn-success" onclick="saveSettings()">💾 Saqlash</button>
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="card">
+              <div class="card-title">🔑 Parollar ro'yxati</div>
+              <div class="form-row"><label>PAROLLAR (| bilan ajrating)</label>
+                <input class="inp" id="a-passwords" placeholder="12345678 | 87654321 | ..."></div>
+              <button class="btn btn-success" onclick="saveAdminPasswords()">💾 Saqlash</button>
+            </div>
+            <div class="card">
+              <div class="card-title">🌐 Login URL</div>
+              <div class="form-row"><label>URL</label><input class="inp" id="a-url" placeholder="https://..."></div>
+              <button class="btn btn-warn btn-sm" onclick="document.getElementById('a-url').value='https://login.emaktab.uz/login'">↺ Default</button>
+              <button class="btn btn-success" style="margin-left:8px;" onclick="saveAdminUrl()">💾 Saqlash</button>
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="card">
+              <div class="card-title">📱 Telegram Bot</div>
+              <div class="form-row"><label>BOT TOKEN</label><input class="inp" id="a-tg-token" placeholder="1234:ABC..."></div>
+              <div class="form-row"><label>CHAT ID</label><input class="inp" id="a-tg-chat" placeholder="-100xxxxxxxx yoki shaxsiy ID"></div>
+              <button class="btn btn-success" onclick="saveTelegram()">💾 Saqlash</button>
+            </div>
+            <div class="card">
+              <div class="card-title">⚡ 2Captcha API</div>
+              <div class="form-row"><label>API KEY</label><input class="inp" id="a-cap-key" placeholder="2captcha.com API kaliti"></div>
+              <p style="font-size:10px;color:var(--sub);margin-bottom:10px;">Captcha avtomatik hal qilish uchun. Bo'sh qoldirsa o'tkazib yuboradi.</p>
+              <button class="btn btn-success" onclick="save2captcha()">💾 Saqlash</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">🔄 Proxy Pool (avtomatik IP almashtirish)</div>
+            <p style="font-size:11px;color:var(--sub);margin-bottom:10px;">Har qatorda bitta proxy: <code style="color:var(--accent)">http://ip:port</code> yoki <code style="color:var(--accent)">http://user:pass@ip:port</code></p>
+            <textarea class="inp" id="a-proxies" rows="5" placeholder="http://1.2.3.4:8080&#10;http://user:pass@5.6.7.8:3128"></textarea>
+            <div style="margin-top:8px;"><button class="btn btn-success" onclick="saveProxies()">💾 Proxylarni saqlash</button></div>
+          </div>
+          <div class="grid2">
+            <div class="card">
+              <div class="card-title">🗄️ Backup / Restore</div>
+              <a href="/api/backup" class="btn btn-success" download>📦 Zaxira (Backup)</a>
+              <button class="btn btn-warn" onclick="restoreBackup()" style="margin-left:8px;">📥 Tiklash (Restore)</button>
+              <input type="file" id="restore-file" accept=".zip" hidden onchange="doRestore(this)">
+              <div id="bk-status" style="font-size:10px;margin-top:8px;color:var(--sub);"></div>
+            </div>
+            <div class="card">
+              <div class="card-title">📋 Log</div>
+              <button class="btn btn-accent btn-sm" onclick="showPage('logs')">Loglarga o'tish</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOGS -->
+      <div class="page" id="page-logs">
+        <div class="card">
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <button class="btn btn-accent btn-sm" onclick="refreshLogs()">🔄 Yangilash</button>
+            <button class="btn btn-fail btn-sm" onclick="clearLogs()">🗑 Tozalash</button>
+          </div>
+          <div class="log-list" id="full-log"></div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<!-- Modals -->
+<div class="modal-overlay" id="modal-acc">
+  <div class="modal">
+    <div class="modal-title">➕ Yangi akkaunt</div>
+    <div class="form-row"><label>AKKAUNT NOMI</label><input class="inp" id="new-acc-name" placeholder="Masalan: 8-B Sinflar"></div>
+    <div class="modal-btns">
+      <button class="btn btn-fail" onclick="closeModal('modal-acc')">Bekor</button>
+      <button class="btn btn-success" onclick="createAccount()">Yaratish</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-rename">
+  <div class="modal">
+    <div class="modal-title">✏️ Nomini o'zgartirish</div>
+    <input type="hidden" id="rename-acc-id">
+    <div class="form-row"><label>YANGI NOM</label><input class="inp" id="rename-acc-name"></div>
+    <div class="modal-btns">
+      <button class="btn btn-fail" onclick="closeModal('modal-rename')">Bekor</button>
+      <button class="btn btn-success" onclick="doRename()">Saqlash</button>
+    </div>
+  </div>
+</div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+const API = '';
+let ws, wsReady = false;
+let donutChart, barChart, pieTotal, lineChart;
+let currentState = {};
+let adminUnlocked = false;
+
+// ── WebSocket ─────────────────────────────────────────────────────────────────
+function connectWs(){
+  const proto = location.protocol==='https:'?'wss:':'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onopen = ()=>{ wsReady=true; document.getElementById('ws-status').textContent='🟢 Ulangan'; document.getElementById('ws-status').style.color='var(--success)'; };
+  ws.onclose = ()=>{ wsReady=false; document.getElementById('ws-status').textContent='⚫ Ulanmagan'; document.getElementById('ws-status').style.color='var(--fail)'; setTimeout(connectWs,3000); };
+  ws.onmessage = e=>handleEvent(JSON.parse(e.data));
+}
+
+function handleEvent(msg){
+  const {event, data} = msg;
+  if(event==='init') applyFullState(data);
+  else if(event==='badges') updateBadges(data);
+  else if(event==='result') onResult(data);
+  else if(event==='started') onStarted(data);
+  else if(event==='finished') onFinished(data);
+  else if(event==='log') appendLog(data);
+  else if(event==='progress') onProgress(data);
+  else if(event==='account_switched') toast('⚡ Akkaunt almashdi: '+data.name,'ok');
+  else if(event==='imported') { toast(`📂 ${data.count} ta o'quvchi yuklandi`,'ok'); }
+}
+
+function applyFullState(d){
+  currentState = d;
+  updateBadges(d.badges);
+  updateAccBadge(d.current_acc);
+  renderStudents(d.students);
+  renderFailed(d.failed);
+  renderStats(d.stats, d.stats_totals);
+  renderAccounts(d.accounts, d.current_acc);
+  renderSchedules(d.schedules);
+  renderLogs(d.logs, 'dash-log', 20);
+  renderLogs(d.logs, 'full-log');
+  if(d.settings){ document.getElementById('s-min').value=d.settings.min_delay; document.getElementById('s-max').value=d.settings.max_delay; document.getElementById('s-par').value=d.settings.parallel; document.getElementById('s-retry').value=d.settings.max_retries; }
+  if(d.admin){ document.getElementById('a-url').value=d.admin.url_login; document.getElementById('a-passwords').value=(d.admin.passwords||[]).join(' | '); document.getElementById('a-proxies').value=(d.admin.proxies||[]).join('\n'); document.getElementById('a-tg-chat').value=d.admin.tg_chat||''; document.getElementById('pin-enable').checked=d.admin.pin_enabled; }
+  updateRunState(d.status?.running||false);
+}
+
+function updateBadges(b){
+  document.getElementById('b-total').textContent=b.total;
+  document.getElementById('b-success').textContent=b.success;
+  document.getElementById('b-fail').textContent=b.fail;
+  document.getElementById('b-pending').textContent=b.pending;
+  const total=b.total; const done=b.success+b.fail;
+  const pct = total>0?Math.round(done/total*100):0;
+  document.getElementById('prog-bar').style.width=pct+'%';
+}
+
+function updateAccBadge(acc){ if(acc) document.getElementById('acc-badge').textContent='⚡ '+acc.name; }
+
+function updateRunState(running){
+  document.getElementById('run-dot').className='status-dot'+(running?' running':'');
+  document.getElementById('run-text').textContent=running?'🟢 Ishlayapti':'🔴 To\'xtagan';
+  document.getElementById('btn-start').disabled=running;
+  document.getElementById('btn-stop').disabled=!running;
+}
+
+function onResult(d){
+  renderStudentRow(d); renderFailedRow(d);
+}
+
+function onStarted(d){ updateRunState(true); toast(`▶ Boshlandi: ${d.from_index+1}-dan`,'ok'); }
+function onFinished(d){ updateRunState(false); toast(`✅ Tugadi! Kirdi:${d.ok} Kirmadi:${d.fail}`,'ok'); refreshStats(); }
+function onProgress(d){ const pct=d.total>0?Math.round(d.index/d.total*100):0; document.getElementById('prog-bar').style.width=pct+'%'; }
+
+// ── STUDENTS ──────────────────────────────────────────────────────────────────
+function renderStudents(students){
+  const tb = document.querySelector('#students-table tbody'); tb.innerHTML='';
+  students.forEach((s,i)=>{
+    const st = s.status==='success'?'<span class="status-ok">✅ Kirdi</span>':s.status==='fail'?'<span class="status-fail">❌ Kirmadi</span>':'<span class="status-pending">—</span>';
+    tb.insertAdjacentHTML('beforeend',`<tr><td>${i+1}</td><td>${s.login||''}</td><td>${st}</td><td>${s.last_time||'—'}</td><td><button class="btn btn-accent btn-sm" onclick="loginSingle(${i})">⚡</button></td></tr>`);
+  });
+}
+
+function renderStudentRow(d){
+  const rows = document.querySelectorAll('#students-table tbody tr');
+  if(rows[d.index]){
+    const cells = rows[d.index].querySelectorAll('td');
+    if(cells[2]) cells[2].innerHTML = d.status==='success'?'<span class="status-ok">✅ Kirdi</span>':'<span class="status-fail">❌ Kirmadi</span>';
+    if(cells[3]) cells[3].textContent=d.ts;
+  }
+}
+
+async function addManual(){ const v=document.getElementById('manual-inp').value.trim(); if(!v)return; const r=await api('/api/students/add','POST',{login:v}); if(r.ok){toast(`✅ '${v}' qo'shildi`,'ok');document.getElementById('manual-inp').value='';fetch('/api/students').then(r=>r.json()).then(renderStudents);}else toast(r.msg,'fail'); }
+async function loginSingle(idx){ const r=await api('/api/start','POST',{single_index:idx}); if(!r.ok)toast(r.msg,'fail'); }
+async function loginManualNow(){ const v=document.getElementById('manual-inp').value.trim(); if(!v)return; await addManual(); const students=await fetch('/api/students').then(r=>r.json()); const idx=students.findIndex(s=>s.login===v); if(idx>=0){document.getElementById('manual-inp').value='';api('/api/start','POST',{single_index:idx});} }
+async function clearStudents(){ if(!confirm('Barcha o\'quvchilarni o\'chirasizmi?'))return; await api('/api/students/clear','POST',{}); renderStudents([]); updateBadges({total:0,success:0,fail:0,pending:0}); toast('🗑 Tozalandi','ok'); }
+
+async function importExcel(inp){
+  const file=inp.files[0]; if(!file)return;
+  const fd=new FormData(); fd.append('file',file);
+  const r=await fetch('/api/import',{method:'POST',body:fd}).then(r=>r.json());
+  toast(r.ok?`📂 ${r.msg}`:`❌ ${r.msg}`, r.ok?'ok':'fail');
+  if(r.ok) fetch('/api/students').then(r=>r.json()).then(renderStudents);
+  inp.value='';
+}
+async function apiExport(){ window.location='/api/export'; }
+
+// ── FAILED ────────────────────────────────────────────────────────────────────
+function renderFailed(items){
+  const tb=document.querySelector('#failed-table tbody'); tb.innerHTML='';
+  items.forEach(it=>{
+    const st=it.status==='success'?'<span class="status-ok">✅ Kirdi</span>':'<span class="status-fail">❌ Kirmadi</span>';
+    tb.insertAdjacentHTML('beforeend',`<tr><td>${it.login}</td><td>${it.last_try||'—'}</td><td>${st}</td><td><button class="btn btn-success btn-sm" onclick="retryOne('${it.login}')">⚡</button> <button class="btn btn-fail btn-sm" onclick="deleteFailed('${it.login}')">🗑</button></td></tr>`);
+  });
+}
+function renderFailedRow(d){ fetch('/api/failed').then(r=>r.json()).then(renderFailed); }
+async function retryOne(login){ const r=await api(`/api/failed/${encodeURIComponent(login)}/retry`,'POST',{}); toast(r.ok?'▶ Kirilmoqda...':r.msg, r.ok?'ok':'fail'); }
+async function deleteFailed(login){ await api(`/api/failed/${encodeURIComponent(login)}`,'DELETE'); fetch('/api/failed').then(r=>r.json()).then(renderFailed); }
+async function retryAllFailed(){ const r=await api('/api/failed/retry-all','POST',{}); toast(r.ok?'⚡ Barchasi kirilmoqda...':r.msg, r.ok?'ok':'fail'); }
+async function clearAllFailed(){ if(!confirm('Hammasini tozalashni xohlaysizmi?'))return; await api('/api/failed/clear','POST',{}); renderFailed([]); toast('🗑 Tozalandi','ok'); }
+
+// ── STATS ─────────────────────────────────────────────────────────────────────
+function renderStats(daily, totals){
+  // Table
+  const tb=document.querySelector('#stats-table tbody'); tb.innerHTML='';
+  Object.entries(daily).sort((a,b)=>b[0].localeCompare(a[0])).forEach(([date,v])=>{
+    tb.insertAdjacentHTML('beforeend',`<tr><td>${date}</td><td class="status-ok">${v.success||0}</td><td class="status-fail">${v.fail||0}</td><td>${(v.success||0)+(v.fail||0)}</td></tr>`);
+  });
+  // Charts
+  const ts=totals?.success||0; const tf=totals?.fail||0;
+  renderDonut('donut-chart', ts, tf);
+  renderDonut('pie-total', ts, tf);
+  const last7 = Object.entries(daily).sort((a,b)=>a[0].localeCompare(b[0])).slice(-7);
+  renderBar('bar-chart', last7);
+  renderLine('line-chart', last7);
+}
+
+function refreshStats(){ fetch('/api/stats').then(r=>r.json()).then(d=>renderStats(d.daily,d.totals)); }
+
+function renderDonut(id, success, fail){
+  const ctx=document.getElementById(id); if(!ctx)return;
+  const existing=Chart.getChart(ctx); if(existing)existing.destroy();
+  new Chart(ctx,{type:'doughnut',data:{labels:['Kirdi','Kirmadi'],datasets:[{data:[success,fail],backgroundColor:['#00E676','#FF4444'],borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:'#8892AA',font:{size:11}}},tooltip:{callbacks:{label:ctx=>{const t=ctx.chart.data.datasets[0].data.reduce((a,b)=>a+b,0);return `${ctx.label}: ${ctx.parsed} (${t>0?Math.round(ctx.parsed/t*100):0}%)`;}}}}}});
+}
+
+function renderBar(id, data){
+  const ctx=document.getElementById(id); if(!ctx)return;
+  const existing=Chart.getChart(ctx); if(existing)existing.destroy();
+  new Chart(ctx,{type:'bar',data:{labels:data.map(d=>d[0].slice(5)),datasets:[{label:'Kirdi',data:data.map(d=>d[1].success||0),backgroundColor:'#00E67688'},{label:'Kirmadi',data:data.map(d=>d[1].fail||0),backgroundColor:'#FF444488'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8892AA',font:{size:10}}}},scales:{x:{ticks:{color:'#8892AA'},grid:{color:'#2A3550'}},y:{ticks:{color:'#8892AA'},grid:{color:'#2A3550'}}}}});
+}
+
+function renderLine(id, data){
+  const ctx=document.getElementById(id); if(!ctx)return;
+  const existing=Chart.getChart(ctx); if(existing)existing.destroy();
+  new Chart(ctx,{type:'line',data:{labels:data.map(d=>d[0].slice(5)),datasets:[{label:'Kirdi',data:data.map(d=>d[1].success||0),borderColor:'#00E676',backgroundColor:'#00E67622',tension:.3,fill:true},{label:'Kirmadi',data:data.map(d=>d[1].fail||0),borderColor:'#FF4444',backgroundColor:'#FF444422',tension:.3,fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8892AA',font:{size:10}}}},scales:{x:{ticks:{color:'#8892AA'},grid:{color:'#2A3550'}},y:{ticks:{color:'#8892AA'},grid:{color:'#2A3550'}}}}});
+}
+
+// ── ACCOUNTS ──────────────────────────────────────────────────────────────────
+function renderAccounts(accs, cur){
+  const el=document.getElementById('acc-list'); el.innerHTML='';
+  accs.forEach(a=>{
+    const act=a.id===cur?.id;
+    el.insertAdjacentHTML('beforeend',`<div class="acc-item${act?' active':''}" onclick="switchAccount(${a.id})"><div class="acc-icon">${act?'⚡':'👤'}</div><div class="acc-info"><div class="acc-name">${a.name}</div><div class="acc-meta">ID: ${a.id}</div></div><button class="btn btn-accent btn-sm" onclick="event.stopPropagation();showRename(${a.id},'${a.name.replace(/'/g,"\\'")}')">✏️</button><button class="btn btn-fail btn-sm" onclick="event.stopPropagation();deleteAccount(${a.id})" ${act?'disabled':''}>🗑</button></div>`);
+  });
+}
+
+async function switchAccount(id){ const r=await api(`/api/accounts/${id}/switch`,'POST',{}); if(r.ok)toast('⚡ Akkaunt almashdi','ok'); }
+function showAddAccount(){ openModal('modal-acc'); setTimeout(()=>document.getElementById('new-acc-name').focus(),100); }
+async function createAccount(){ const n=document.getElementById('new-acc-name').value.trim(); if(!n)return; const r=await api('/api/accounts','POST',{name:n}); if(r.ok){toast(`✅ '${n}' yaratildi`,'ok');closeModal('modal-acc');fetch('/api/accounts').then(r=>r.json()).then(a=>renderAccounts(a,currentState.current_acc));}else toast(r.msg,'fail'); }
+function showRename(id,name){ document.getElementById('rename-acc-id').value=id; document.getElementById('rename-acc-name').value=name; openModal('modal-rename'); }
+async function doRename(){ const id=+document.getElementById('rename-acc-id').value; const n=document.getElementById('rename-acc-name').value.trim(); if(!n)return; await api(`/api/accounts/${id}`,'PUT',{name:n}); toast('✅ Nom o\'zgartirildi','ok'); closeModal('modal-rename'); fetch('/api/accounts').then(r=>r.json()).then(a=>renderAccounts(a,currentState.current_acc)); }
+async function deleteAccount(id){ if(!confirm('O\'chirasizmi?'))return; const r=await api(`/api/accounts/${id}`,'DELETE'); if(r.ok){toast('🗑 O\'chirildi','ok');fetch('/api/accounts').then(r=>r.json()).then(a=>renderAccounts(a,currentState.current_acc));}else toast(r.msg,'fail'); }
+
+// ── SCHEDULE ──────────────────────────────────────────────────────────────────
+async function addSchedule(){
+  const h=+document.getElementById('sch-hour').value; const m=+document.getElementById('sch-min').value;
+  if(isNaN(h)||isNaN(m)||h<0||h>23||m<0||m>59){toast('❌ Noto\'g\'ri vaqt!','fail');return;}
+  const r=await api('/api/schedule','POST',{hour:h,minute:m});
+  if(r.ok){toast(`⏰ Jadval qo'shildi: ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`,'ok');fetch('/api/schedule').then(r=>r.json()).then(renderSchedules);}
+}
+async function removeSchedule(key){ await api(`/api/schedule/${encodeURIComponent(key)}`,'DELETE'); fetch('/api/schedule').then(r=>r.json()).then(renderSchedules); toast('🗑 Jadval o\'chirildi','ok'); }
+function renderSchedules(jobs){
+  const el=document.getElementById('schedule-list'); if(!jobs||!Object.keys(jobs).length){el.innerHTML='<div style="color:var(--sub);font-size:12px;">Jadval yo\'q</div>';return;}
+  el.innerHTML='';
+  Object.entries(jobs).forEach(([key,j])=>{
+    el.insertAdjacentHTML('beforeend',`<div style="display:flex;align-items:center;gap:10px;padding:8px;background:var(--panel);border-radius:8px;margin-bottom:6px;"><span style="font-size:20px;">⏰</span><span style="flex:1;font-size:13px;font-weight:600;">${String(j.hour).padStart(2,'0')}:${String(j.minute).padStart(2,'0')}</span><span style="font-size:11px;color:var(--sub);">Akkaunt: ${j.acc_id}</span><button class="btn btn-fail btn-sm" onclick="removeSchedule('${key}')">🗑</button></div>`);
+  });
+}
+
+// ── ADMIN ─────────────────────────────────────────────────────────────────────
+async function verifyPin(){
+  const pin=document.getElementById('admin-pin').value;
+  const r=await api('/api/admin/verify-pin','POST',{pin});
+  if(r.ok){ adminUnlocked=true; document.getElementById('admin-lock').style.display='none'; document.getElementById('admin-panel').style.display='block'; document.getElementById('pin-err').textContent=''; }
+  else{ document.getElementById('pin-err').textContent='❌ Noto\'g\'ri PIN!'; document.getElementById('admin-pin').value=''; }
+}
+function lockAdmin(){ adminUnlocked=false; document.getElementById('admin-lock').style.display='block'; document.getElementById('admin-panel').style.display='none'; document.getElementById('admin-pin').value=''; }
+async function savePin(){ const p1=document.getElementById('new-pin').value; const p2=document.getElementById('new-pin2').value; if(!p1||p1!==p2){toast('❌ Parollar mos kelmadi!','fail');return;} await api('/api/admin/settings','POST',{pin:p1,pin_enabled:document.getElementById('pin-enable').checked}); toast('✅ PIN saqlandi','ok'); document.getElementById('new-pin').value=''; document.getElementById('new-pin2').value=''; }
+async function saveSettings(){ const mn=+document.getElementById('s-min').value; const mx=+document.getElementById('s-max').value; if(mn>=mx){toast('MIN < MAX bo\'lsin!','fail');return;} await api('/api/settings','POST',{min_delay:mn,max_delay:mx,parallel:+document.getElementById('s-par').value,max_retries:+document.getElementById('s-retry').value}); toast('✅ Sozlamalar saqlandi','ok'); }
+async function saveAdminPasswords(){ const pws=document.getElementById('a-passwords').value.split('|').map(p=>p.trim()).filter(Boolean); if(!pws.length){toast('Kamida 1 ta parol!','fail');return;} await api('/api/admin/settings','POST',{passwords:pws}); toast(`✅ ${pws.length} ta parol saqlandi`,'ok'); }
+async function saveAdminUrl(){ const url=document.getElementById('a-url').value.trim(); if(!url.startsWith('http')){toast('URL http:// bilan boshlansin!','fail');return;} await api('/api/admin/settings','POST',{url_login:url}); toast('✅ URL saqlandi','ok'); }
+async function saveTelegram(){ await api('/api/admin/settings','POST',{telegram_token:document.getElementById('a-tg-token').value.trim(),telegram_chat_id:document.getElementById('a-tg-chat').value.trim()}); toast('✅ Telegram saqlandi','ok'); }
+async function save2captcha(){ await api('/api/admin/settings','POST',{twocaptcha_key:document.getElementById('a-cap-key').value.trim()}); toast('✅ 2Captcha kalit saqlandi','ok'); }
+async function saveProxies(){ const proxies=document.getElementById('a-proxies').value.split('\n').map(p=>p.trim()).filter(Boolean); await api('/api/admin/settings','POST',{proxies}); toast(`✅ ${proxies.length} ta proxy saqlandi`,'ok'); }
+function restoreBackup(){ document.getElementById('restore-file').click(); }
+async function doRestore(inp){ const file=inp.files[0]; if(!file)return; if(!confirm('Mavjud ma\'lumotlar almashtiriladi. Davom etasizmi?'))return; const fd=new FormData(); fd.append('file',file); const r=await fetch('/api/restore',{method:'POST',body:fd}).then(r=>r.json()); toast(r.ok?'✅ Tiklandi! Sahifani yangilang.':r.msg, r.ok?'ok':'fail'); inp.value=''; }
+
+// ── START/STOP ────────────────────────────────────────────────────────────────
+async function apiStart(){ const r=await api('/api/start','POST',{from_index:0}); if(!r.ok)toast(r.msg,'fail'); }
+async function apiStop(){ await api('/api/stop','POST',{}); toast('⏹ To\'xtatildi','ok'); }
+
+// ── LOGS ──────────────────────────────────────────────────────────────────────
+function renderLogs(logs, targetId, limit=999){
+  const el=document.getElementById(targetId); if(!el)return;
+  el.innerHTML='';
+  (limit<999?logs.slice(0,limit):logs).forEach(l=>appendLogToEl(l,el));
+}
+function appendLog(l){ ['dash-log','full-log'].forEach(id=>{ const el=document.getElementById(id); if(el){appendLogToEl(l,el); if(el.children.length>200)el.removeChild(el.lastChild);}}); }
+function appendLogToEl(l, el){
+  const cls=l.action?.includes('SUCCESS')||l.action?.includes('KIRDI')?'ok':l.action?.includes('FAIL')||l.action?.includes('ERROR')?'fail':l.action?.includes('ADMIN')||l.action?.includes('BOT')?'admin':'info';
+  const div=document.createElement('div'); div.className=`log-item ${cls}`;
+  div.innerHTML=`<span class="ts">${l.ts||''}</span><span class="action">${l.action||''}</span><span class="detail">${l.detail||''}</span>`;
+  el.insertBefore(div, el.firstChild);
+}
+async function refreshLogs(){ const logs=await fetch('/api/log').then(r=>r.json()); renderLogs(logs,'full-log'); }
+async function clearLogs(){ if(!confirm('Logni tozalashni xohlaysizmi?'))return; await api('/api/log/clear','POST',{}); document.getElementById('full-log').innerHTML=''; document.getElementById('dash-log').innerHTML=''; toast('🗑 Log tozalandi','ok'); }
+
+// ── NAV ───────────────────────────────────────────────────────────────────────
+function showPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const pg=document.getElementById('page-'+name); if(pg)pg.classList.add('active');
+  event?.currentTarget?.classList.add('active');
+  if(name==='stats') refreshStats();
+  if(name==='logs') refreshLogs();
+  if(name==='failed') fetch('/api/failed').then(r=>r.json()).then(renderFailed);
+}
+
+// ── MODALS ────────────────────────────────────────────────────────────────────
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.addEventListener('click', e=>{ if(e.target.classList.contains('modal-overlay'))closeModal(e.target.id); });
+document.addEventListener('keydown', e=>{ if(e.key==='Enter'&&document.getElementById('admin-pin')===document.activeElement)verifyPin(); if(e.key==='Enter'&&document.getElementById('manual-inp')===document.activeElement)addManual(); });
+
+// ── TOAST ──────────────────────────────────────────────────────────────────────
+function toast(msg, type='ok'){
+  const el=document.createElement('div'); el.className=`toast ${type}`;
+  el.innerHTML=(type==='ok'?'✅ ':type==='fail'?'❌ ':'')+msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>el.remove(), 3500);
+}
+
+// ── API HELPER ────────────────────────────────────────────────────────────────
+async function api(url, method='GET', body=null){
+  try{
+    const opts={method,headers:{'Content-Type':'application/json'}};
+    if(body)opts.body=JSON.stringify(body);
+    const r=await fetch(API+url,opts);
+    return await r.json();
+  }catch(e){ toast('❌ Server xato: '+e.message,'fail'); return {ok:false,msg:e.message}; }
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+connectWs();
+</script>
+</body>
+</html>
